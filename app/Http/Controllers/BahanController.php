@@ -15,7 +15,12 @@ class BahanController extends Controller
             ->orderBy('nama_bahan', 'asc')
             ->get();
 
-        return view('bahan.index', compact('bahans'));
+        // Kumpulkan bahan yang sisa stoknya sudah di bawah rata-rata pemakaian harian
+        $bahanMenipis = $bahans->filter(function ($bahan) {
+            return $bahan->is_stok_menipis;
+        });
+
+        return view('bahan.index', compact('bahans', 'bahanMenipis'));
     }
 
     public function create(Request $request)

@@ -1,144 +1,114 @@
-<?php
+@extends('layouts.app')
 
-namespace App\Http\Controllers;
+@section('header')
+<div class="row mb-2">
+    <div class="col-sm-6">
+        <h1 class="m-0 font-weight-bold text-dark">Master Produk & Resep</h1>
+    </div>
+    <div class="col-sm-6">
+        <ol class="breadcrumb float-sm-right">
+            <li class="breadcrumb-item"><a href="{{ url('/') }}">Home</a></li>
+            <li class="breadcrumb-item active">Master Produk & Resep</li>
+        </ol>
+    </div>
+</div>
+@endsection
 
-use App\Models\BahanModel;
-use App\Models\ProdukModel;
-use App\Models\ResepProdukModel;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
+@section('content')
+<div class="card card-primary card-outline">
+    <div class="card-header">
+        <h3 class="card-title font-weight-bold">Daftar Produk & Komposisi Resep</h3>
+        <div class="card-tools">
+            <a href="{{ route('produk.create') }}" class="btn btn-primary btn-sm">
+                <i class="fas fa-plus mr-1"></i> Tambah Produk
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        @if(session('success'))
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                {{ session('success') }}
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+        @endif
+        @if(session('error'))
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                {{ session('error') }}
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+        @endif
 
-class ProdukController extends Controller
-{
-    public function index()
-    {
-        $produks = ProdukModel::with(['reseps.bahan.satuan'])
-            ->withCount('produksis')
-            ->orderBy('nama_produk', 'asc')
-            ->get();
+        <table id="tabelProduk" class="table table-bordered table-hover dt-responsive nowrap" style="width:100%">
+            <thead class="thead-light">
+                <tr>
+                    <th style="width: 50px;">No</th>
+                    <th>Kode</th>
+                    <th>Nama Produk</th>
+                    <th>Porsi/Batch</th>
+                    <th>Biaya Operasional</th>
+                    <th>Harga Jual</th>
+                    <th>Komposisi Resep</th>
+                    <th style="width: 140px;" class="text-center">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($produks as $index => $produk)
+                <tr>
+                    <td>{{ $index + 1 }}</td>
+                    <td><span class="badge badge-secondary">{{ $produk->kode_produk }}</span></td>
+                    <td class="font-weight-bold">{{ $produk->nama_produk }}</td>
+                    <td>{{ $produk->porsi_per_batch }} Unit</td>
+                    <td>Rp {{ number_format($produk->biaya_operasional, 0, ',', '.') }}</td>
+                    <td>Rp {{ number_format($produk->harga_jual, 0, ',', '.') }}</td>
+                    <td>
+                        <ul class="mb-0 pl-3 small">
+                            @foreach($produk->reseps as $resep)
+                                <li>
+                                    {{ $resep->bahan->nama_bahan ?? '-' }}:
+                                    <strong>{{ $resep->jumlah_takaran }} {{ $resep->bahan->satuan->singkatan ?? '' }}</strong>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </td>
+                    <td class="text-center">
+                        <a href="{{ route('produk.show', $produk) }}" class="btn btn-info btn-sm" title="Detail">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        @if($produk->produksis_count == 0)
+                            <a href="{{ route('produk.edit', $produk) }}" class="btn btn-warning btn-sm" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            <form action="{{ route('produk.destroy', $produk) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus produk ini?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-danger btn-sm" title="Hapus">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                        @endif
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endsection
 
-        return view('produk.index', compact('produks'));
-    }
-
-    public function create()
-    {
-        $bahans = BahanModel::with('satuan')->orderBy('nama_bahan', 'asc')->get();
-
-        // Generate kode produk otomatis (misal: PRD-001)
-        $lastCount = ProdukModel::count() + 1;
-        $kodeOtomatis = 'PRD-' . str_pad($lastCount, 3, '0', STR_PAD_LEFT);
-
-        return view('produk.create', compact('bahans', 'kodeOtomatis'));
-    }
-
-    public function store(Request $request)
-    {
-        $request->validate([
-            'kode_produk'        => 'required|string|max:30|unique:produks,kode_produk',
-            'nama_produk'        => 'required|string|max:100|unique:produks,nama_produk',
-            'porsi_per_batch'    => 'required|integer|min:1',
-            'biaya_operasional'  => 'nullable|numeric|min:0',
-            'harga_jual'         => 'nullable|numeric|min:0',
-            'keterangan'         => 'nullable|string',
-            'id_bahan'           => 'required|array|min:1',
-            'id_bahan.*'         => 'required|exists:bahans,id_bahan|distinct',
-            'jumlah_takaran'     => 'required|array|min:1',
-            'jumlah_takaran.*'   => 'required|numeric|gt:0',
-        ], [
-            'kode_produk.unique'       => 'Kode produk sudah digunakan.',
-            'nama_produk.unique'       => 'Nama produk roti sudah terdaftar.',
-            'porsi_per_batch.min'      => 'Hasil per batch minimal 1 unit.',
-            'id_bahan.required'        => 'Minimal harus ada 1 bahan baku dalam resep.',
-            'id_bahan.*.distinct'      => 'Tidak boleh memilih bahan baku yang sama lebih dari satu kali dalam satu resep.',
-            'jumlah_takaran.*.gt'      => 'Jumlah takaran bahan harus lebih dari 0.',
-        ]);
-
-        DB::transaction(function () use ($request) {
-            $produk = ProdukModel::create([
-                'kode_produk'       => strtoupper($request->kode_produk),
-                'nama_produk'       => $request->nama_produk,
-                'porsi_per_batch'   => $request->porsi_per_batch,
-                'biaya_operasional' => $request->biaya_operasional ?? 0,
-                'harga_jual'        => $request->harga_jual ?? 0,
-                'keterangan'        => $request->keterangan,
-            ]);
-
-            foreach ($request->id_bahan as $index => $idBahan) {
-                ResepProdukModel::create([
-                    'id_produk'      => $produk->id_produk,
-                    'id_bahan'       => $idBahan,
-                    'jumlah_takaran' => $request->jumlah_takaran[$index],
-                ]);
+@push('scripts')
+<script>
+    $(function () {
+        $('#tabelProduk').DataTable({
+            responsive: true,
+            autoWidth: false,
+            language: {
+                emptyTable: "Belum ada data produk."
             }
         });
-
-        return redirect()->route('produk.index')->with('success', 'Master Produk dan komposisi resep berhasil disimpan.');
-    }
-
-    public function show(ProdukModel $produk)
-    {
-        $produk->load(['reseps.bahan.satuan', 'reseps.bahan.stokBahans']);
-        return view('produk.show', compact('produk'));
-    }
-
-    public function edit(ProdukModel $produk)
-    {
-        $produk->load('reseps.bahan.satuan');
-        $bahans = BahanModel::with('satuan')->orderBy('nama_bahan', 'asc')->get();
-
-        return view('produk.edit', compact('produk', 'bahans'));
-    }
-
-    public function update(Request $request, ProdukModel $produk)
-    {
-        $request->validate([
-            'kode_produk'        => ['required', 'string', 'max:30', Rule::unique('produks', 'kode_produk')->ignore($produk->id_produk, 'id_produk')],
-            'nama_produk'        => ['required', 'string', 'max:100', Rule::unique('produks', 'nama_produk')->ignore($produk->id_produk, 'id_produk')],
-            'porsi_per_batch'    => 'required|integer|min:1',
-            'biaya_operasional'  => 'nullable|numeric|min:0',
-            'harga_jual'         => 'nullable|numeric|min:0',
-            'keterangan'         => 'nullable|string',
-            'id_bahan'           => 'required|array|min:1',
-            'id_bahan.*'         => 'required|exists:bahans,id_bahan|distinct',
-            'jumlah_takaran'     => 'required|array|min:1',
-            'jumlah_takaran.*'   => 'required|numeric|gt:0',
-        ], [
-            'id_bahan.*.distinct' => 'Tidak boleh memilih bahan baku yang sama lebih dari satu kali dalam satu resep.',
-            'jumlah_takaran.*.gt' => 'Jumlah takaran bahan harus lebih dari 0.',
-        ]);
-
-        DB::transaction(function () use ($request, $produk) {
-            $produk->update([
-                'kode_produk'       => strtoupper($request->kode_produk),
-                'nama_produk'       => $request->nama_produk,
-                'porsi_per_batch'   => $request->porsi_per_batch,
-                'biaya_operasional' => $request->biaya_operasional ?? 0,
-                'harga_jual'        => $request->harga_jual ?? 0,
-                'keterangan'        => $request->keterangan,
-            ]);
-
-            $produk->reseps()->delete();
-
-            foreach ($request->id_bahan as $index => $idBahan) {
-                ResepProdukModel::create([
-                    'id_produk'      => $produk->id_produk,
-                    'id_bahan'       => $idBahan,
-                    'jumlah_takaran' => $request->jumlah_takaran[$index],
-                ]);
-            }
-        });
-
-        return redirect()->route('produk.index')->with('success', 'Master Produk dan resep berhasil diperbarui.');
-    }
-
-    public function destroy(ProdukModel $produk)
-    {
-        if ($produk->produksis()->exists()) {
-            return redirect()->route('produk.index')->with('error', 'Produk terkunci dan tidak dapat dihapus karena sudah memiliki riwayat transaksi produksi.');
-        }
-
-        $produk->delete();
-        return redirect()->route('produk.index')->with('success', 'Master Produk berhasil dihapus.');
-    }
-}
+    });
+</script>
+@endpush
