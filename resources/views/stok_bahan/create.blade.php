@@ -257,28 +257,18 @@
                 if (inputTglProduksi.value && inputTglProduksi.value > tglBeli) {
                     inputTglProduksi.value = tglBeli;
                 }
-                if (inputTglExpired.value && inputTglExpired.value < minExp) {
+
+                // Hitung ulang otomatis tanggal expired sesuai masa kadaluarsa normatif bahan
+                if (selectBahan.value) {
+                    const selectedOption = selectBahan.options[selectBahan.selectedIndex];
+                    const masaNormatif = parseInt(selectedOption.getAttribute('data-kadaluarsa') || '30', 10);
+                    inputTglExpired.value = addDaysToDate(tglBeli, masaNormatif);
+                } else if (inputTglExpired.value && inputTglExpired.value < minExp) {
                     inputTglExpired.value = minExp;
                 }
             }
             checkWarningExpired();
         }
-
-        if (inputBuktiNota) {
-            inputBuktiNota.addEventListener('change', function (e) {
-                const fileName = e.target.files[0] ? e.target.files[0].name : 'Pilih file foto atau PDF nota...';
-                e.target.nextElementSibling.textContent = fileName;
-            });
-        }
-
-        selectBahan.addEventListener('change', function () {
-            handleBahanChange(true);
-        });
-        inputTglBeli.addEventListener('change', syncTanggal);
-        inputTglExpired.addEventListener('change', checkWarningExpired);
-
-        handleBahanChange({{ old('tanggal_expired') ? 'false' : 'true' }});
-        syncTanggal();
     });
 </script>
 @endsection

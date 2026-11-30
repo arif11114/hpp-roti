@@ -56,85 +56,91 @@
             </div>
         @endif
 
-        <table id="tabelStokBahan" class="table table-bordered table-hover dt-responsive nowrap" style="width:100%">
-            <thead class="thead-light text-center">
-                <tr>
-                    <th style="width: 40px;">No</th>
-                    <th>Nama Bahan</th>
-                    <th>Supplier</th>
-                    <th>Tgl Beli</th>
-                    <th>Tgl Produksi</th>
-                    <th>Tgl Expired</th>
-                    <th>Jumlah</th>
-                    <th>Harga Beli</th>
-                    <th>Status Expired</th>
-                    <th>Bukti Nota</th>
-                    @if($userRole === 'admin')
-                        <th style="width: 100px;">Aksi</th>
-                    @endif
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($stokBahans as $index => $stok)
+        <div class="table-responsive">
+            <table id="tabelStokBahan" class="table table-bordered table-hover table-sm w-100">
+                <thead class="thead-light text-center">
                     <tr>
-                        <td class="text-center">{{ $index + 1 }}</td>
-                        <td class="font-weight-bold">{{ $stok->bahan->nama_bahan ?? '-' }}</td>
-                        <td>{{ $stok->supplier->nama_supplier ?? '-' }}</td>
-                        <td class="text-center">{{ \Carbon\Carbon::parse($stok->tanggal_transaksi)->format('d-m-Y') }}</td>
-                        <td class="text-center">
-                            {{ $stok->tanggal_produksi ? \Carbon\Carbon::parse($stok->tanggal_produksi)->format('d-m-Y') : '-' }}
-                        </td>
-                        <td class="text-center">
-                            {{ $stok->tanggal_expired ? \Carbon\Carbon::parse($stok->tanggal_expired)->format('d-m-Y') : 'Tanpa Expired' }}
-                        </td>
-                        <td class="text-right">
-                            {{ number_format($stok->jumlah, 2, ',', '.') }}
-                            <span class="badge badge-info">{{ $stok->bahan->satuan->singkatan ?? '' }}</span>
-                        </td>
-                        <td class="text-right">Rp {{ number_format($stok->harga_beli, 0, ',', '.') }}</td>
-                        <td class="text-center">
-                            @if(!$stok->tanggal_expired)
-                                <span class="badge badge-secondary">Non-Expired</span>
-                            @else
-                                @php
-                                    $sisaHari = now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($stok->tanggal_expired)->startOfDay(), false);
-                                @endphp
-                                @if($sisaHari < 0)
-                                    <span class="badge badge-danger">Expired ({{ abs($sisaHari) }} hari lalu)</span>
-                                @elseif($sisaHari <= $stok->batas_notif_expired)
-                                    <span class="badge badge-warning">Hampir Expired ({{ $sisaHari }} hari lagi)</span>
-                                @else
-                                    <span class="badge badge-success">Aman ({{ $sisaHari }} hari lagi)</span>
-                                @endif
-                            @endif
-                        </td>
-                        <td class="text-center">
-                            @if($stok->bukti_nota)
-                                <a href="{{ asset('storage/' . $stok->bukti_nota) }}" target="_blank" class="btn btn-info btn-xs">
-                                    <i class="fas fa-file-invoice mr-1"></i> Lihat Nota
-                                </a>
-                            @else
-                                <span class="text-muted small">-</span>
-                            @endif
-                        </td>
+                        <th style="width: 35px;">No</th>
+                        <th>Bahan & Supplier</th>
+                        <th>Tgl Beli / Prod.</th>
+                        <th>Tgl Expired</th>
+                        <th>Jumlah / Sisa</th>
+                        <th>Harga Beli</th>
+                        <th>Status Expired</th>
+                        <th>Nota</th>
                         @if($userRole === 'admin')
-                        <td class="text-center text-nowrap">
-                            <a href="{{ route('stok-bahan.edit', $stok) }}" class="btn btn-warning btn-sm" title="Edit">
-                                <i class="fas fa-edit"></i>
-                            </a>
-                            <form action="{{ route('stok-bahan.destroy', $stok) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus stok ini?')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-danger btn-sm" title="Hapus">
-                                    <i class="fas fa-trash"></i>
-                                </button>
-                            </form>
-                        </td>
+                            <th style="width: 85px;">Aksi</th>
                         @endif
                     </tr>
-                @endforeach
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach($stokBahans as $index => $stok)
+                        <tr>
+                            <td class="text-center align-middle">{{ $index + 1 }}</td>
+                            <td class="align-middle">
+                                <span class="font-weight-bold d-block">{{ $stok->bahan->nama_bahan ?? '-' }}</span>
+                                <small class="text-muted"><i class="fas fa-truck mr-1"></i>{{ $stok->supplier->nama_supplier ?? '-' }}</small>
+                            </td>
+                            <td class="text-center align-middle">
+                                <span class="d-block">{{ \Carbon\Carbon::parse($stok->tanggal_transaksi)->format('d-m-Y') }}</span>
+                                <small class="text-muted">Prod: {{ $stok->tanggal_produksi ? \Carbon\Carbon::parse($stok->tanggal_produksi)->format('d-m-Y') : '-' }}</small>
+                            </td>
+                            <td class="text-center align-middle">
+                                {{ $stok->tanggal_expired ? \Carbon\Carbon::parse($stok->tanggal_expired)->format('d-m-Y') : 'Tanpa Expired' }}
+                            </td>
+                            <td class="text-right align-middle">
+                                @php $satuan = $stok->bahan->satuan->singkatan ?? ''; @endphp
+                                <span class="font-weight-bold d-block">
+                                    Sisa: {{ number_format($stok->sisa_stok ?? $stok->jumlah, 2, ',', '.') }}
+                                    <span class="badge badge-info">{{ $satuan }}</span>
+                                </span>
+                                <small class="text-muted">Awal: {{ number_format($stok->jumlah, 2, ',', '.') }} {{ $satuan }}</small>
+                            </td>
+                            <td class="text-right align-middle">Rp {{ number_format($stok->harga_beli, 0, ',', '.') }}</td>
+                            <td class="text-center align-middle">
+                                @if(!$stok->tanggal_expired)
+                                    <span class="badge badge-secondary">Non-Expired</span>
+                                @else
+                                    @php
+                                        $sisaHari = now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($stok->tanggal_expired)->startOfDay(), false);
+                                    @endphp
+                                    @if($sisaHari < 0)
+                                        <span class="badge badge-danger">Expired ({{ abs($sisaHari) }} hr lalu)</span>
+                                    @elseif($sisaHari <= $stok->batas_notif_expired)
+                                        <span class="badge badge-warning">Hampir Exp ({{ $sisaHari }} hr)</span>
+                                    @else
+                                        <span class="badge badge-success">Aman ({{ $sisaHari }} hr)</span>
+                                    @endif
+                                @endif
+                            </td>
+                            <td class="text-center align-middle">
+                                @if($stok->bukti_nota)
+                                    <a href="{{ asset('storage/' . $stok->bukti_nota) }}" target="_blank" class="btn btn-info btn-xs" title="Lihat Bukti Nota">
+                                        <i class="fas fa-file-invoice"></i> Nota
+                                    </a>
+                                @else
+                                    <span class="text-muted small">-</span>
+                                @endif
+                            </td>
+                            @if($userRole === 'admin')
+                            <td class="text-center align-middle text-nowrap">
+                                <a href="{{ route('stok-bahan.edit', $stok) }}" class="btn btn-warning btn-xs" title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <form action="{{ route('stok-bahan.destroy', $stok) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus stok ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-danger btn-xs" title="Hapus">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                            @endif
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 @endsection
