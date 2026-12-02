@@ -75,6 +75,7 @@
                     <th>Satuan Beli</th>
                     <th>Kadaluarsa Normatif</th>
                     <th>Sisa Stok</th>
+                    <th>Harga Rata-Rata / Gram</th>
                     <th>Rata-Rata Pakai/Hari</th>
                     @if($userRole === 'admin')
                         <th style="width: 120px;" class="text-center">Aksi</th>
@@ -88,6 +89,7 @@
                     $sisaStok = $bahan->total_stok_tersedia;
                     $rataPakai = $bahan->rata_rata_pemakaian_harian;
                     $menipis = $bahan->is_stok_menipis;
+                    $hargaRataRata = (float) ($bahan->harga_rata_rata ?? 0);
                 @endphp
                 <tr class="{{ $menipis ? 'table-warning' : '' }}">
                     <td>{{ $index + 1 }}</td>
@@ -108,6 +110,15 @@
                         <strong class="{{ $menipis ? 'text-danger' : 'text-dark' }}">
                             {{ number_format($sisaStok, 2) }} {{ $singkatan }}
                         </strong>
+                    </td>
+                    <td>
+                        @if($hargaRataRata > 0)
+                            <span class="badge badge-success px-2 py-1" style="font-size: 0.85rem;">
+                                Rp {{ number_format($hargaRataRata, 2, ',', '.') }}/gr
+                            </span>
+                        @else
+                            <span class="text-muted small">Belum ada harga</span>
+                        @endif
                     </td>
                     <td>
                         @if($rataPakai > 0)

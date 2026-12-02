@@ -66,11 +66,18 @@ class StokBahanController extends Controller
             $data['bukti_nota'] = $request->file('bukti_nota')->store('nota', 'public');
         }
 
-        $stok = StokBahanModel::create($data);
-        $bahan = BahanModel::find($request->id_bahan);
+        StokBahanModel::create($data);
+
+        $bahan = BahanModel::with('satuan')->find($request->id_bahan);
+        $hargaAvg = $bahan ? $bahan->hitungDanSimpanHargaRataRata() : 0;
+
+        $pesanSukses = 'Data stok bahan berhasil ditambahkan!';
+        if ($bahan) {
+            $pesanSukses .= ' Harga rata-rata "' . $bahan->nama_bahan . '" kini Rp' . number_format($hargaAvg, 2, ',', '.') . '/gram.';
+        }
 
         $redirect = redirect()->route('stok-bahan.index')
-            ->with('success', 'Data stok bahan berhasil ditambahkan!');
+            ->with('success', $pesanSukses);
 
         // Cek peringatan jika tanggal expired lebih cepat dari masa kadaluarsa normatif bahan
         if ($request->filled('tanggal_expired') && $bahan && $bahan->masa_kadaluarsa_hari) {
@@ -124,7 +131,12 @@ class StokBahanController extends Controller
             'bukti_nota.max'                    => 'Ukuran file bukti nota maksimal 2 MB.',
         ]);
 
+        $idBahanLama = $stokBahan->id_bahan;
         $data = $request->except('bukti_nota');
+
+        // Sesuaikan sisa_stok secara proporsional jika jumlah pembelian diubah
+        $selisihJumlah = (float) $request->jumlah - (float) $stokBahan->jumlah;
+        $data['sisa_stok'] = max(0, (float) $stokBahan->sisa_stok + $selisihJumlah);
 
         if ($request->hasFile('bukti_nota')) {
             if ($stokBahan->bukti_nota && Storage::disk('public')->exists($stokBahan->bukti_nota)) {
@@ -134,10 +146,25 @@ class StokBahanController extends Controller
         }
 
         $stokBahan->update($data);
-        $bahan = BahanModel::find($request->id_bahan);
+
+        // Hitung ulang harga rata-rata bahan lama (jika bahan diganti) dan bahan saat ini
+        if ($idBahanLama !== $request->id_bahan) {
+            $bahanLama = BahanModel::with('satuan')->find($idBahanLama);
+            if ($bahanLama) {
+                $bahanLama->hitungDanSimpanHargaRataRata();
+            }
+        }
+
+        $bahan = BahanModel::with('satuan')->find($request->id_bahan);
+        $hargaAvg = $bahan ? $bahan->hitungDanSimpanHargaRataRata() : 0;
+
+        $pesanSukses = 'Data stok bahan berhasil diperbarui!';
+        if ($bahan) {
+            $pesanSukses .= ' Harga rata-rata "' . $bahan->nama_bahan . '" kini Rp' . number_format($hargaAvg, 2, ',', '.') . '/gram.';
+        }
 
         $redirect = redirect()->route('stok-bahan.index')
-            ->with('success', 'Data stok bahan berhasil diperbarui!');
+            ->with('success', $pesanSukses);
 
         if ($request->filled('tanggal_expired') && $bahan && $bahan->masa_kadaluarsa_hari) {
             $tglBeli = Carbon::parse($request->tanggal_transaksi)->startOfDay();
@@ -154,11 +181,18 @@ class StokBahanController extends Controller
 
     public function destroy(StokBahanModel $stokBahan)
     {
+        $idBahan = $stokBahan->id_bahan;
+
         if ($stokBahan->bukti_nota && Storage::disk('public')->exists($stokBahan->bukti_nota)) {
             Storage::disk('public')->delete($stokBahan->bukti_nota);
         }
 
         $stokBahan->delete();
+
+        $bahan = BahanModel::with('satuan')->find($idBahan);
+        if ($bahan) {
+            $bahan->hitungDanSimpanHargaRataRata();
+        }
 
         return redirect()->route('stok-bahan.index')->with('success', 'Data stok bahan berhasil dihapus!');
     }

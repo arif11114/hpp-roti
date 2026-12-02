@@ -159,14 +159,38 @@
                         </div>
                     </div>
 
-                    {{-- 4. Upload Bukti Nota --}}
+                    {{-- 4. Bukti Nota (Bisa Pilih File di PC atau Jepret Kamera Langsung di Laptop/Tablet/HP) --}}
                     <div class="row">
                         <div class="col-md-12">
                             <div class="form-group">
-                                <label for="bukti_nota">Upload Bukti Nota / Struk Pembelian <small class="text-muted">(Opsional - JPG, PNG, PDF maks. 2MB)</small></label>
-                                <div class="custom-file">
-                                    <input type="file" name="bukti_nota" id="bukti_nota" class="custom-file-input" accept=".jpg,.jpeg,.png,.pdf">
-                                    <label class="custom-file-label" for="bukti_nota">Pilih file foto atau PDF nota...</label>
+                                <label for="bukti_nota">Bukti Nota / Struk Pembelian <small class="text-muted">(Opsional - JPG, PNG, PDF maks. 2MB)</small></label>
+                                <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center">
+                                    <div class="custom-file flex-grow-1 mb-2 mb-md-0 mr-md-2">
+                                        <input type="file" name="bukti_nota" id="bukti_nota" class="custom-file-input" accept="image/*,.pdf">
+                                        <label class="custom-file-label" for="bukti_nota" id="label-bukti-nota">Pilih file foto/PDF atau gunakan tombol kamera...</label>
+                                    </div>
+                                    <button type="button" class="btn btn-info text-nowrap" id="btn-kamera-nota">
+                                        <i class="fas fa-camera mr-1"></i> Ambil Foto (Kamera)
+                                    </button>
+                                </div>
+                                <input type="file" id="kamera_nota_helper" accept="image/*" capture="environment" class="d-none">
+                                <small class="form-text text-muted">
+                                    Klik <strong>Browse</strong> untuk unggah berkas dari folder, atau klik <strong>Ambil Foto (Kamera)</strong> untuk memotret nota langsung.
+                                </small>
+
+                                {{-- Pratinjau Foto / Berkas Nota Sebelum Simpan --}}
+                                <div id="preview-nota-wrapper" class="mt-2 d-none">
+                                    <div class="border rounded p-2 bg-light d-inline-block">
+                                        <img id="preview-nota-img" src="#" alt="Pratinjau Nota" class="img-fluid rounded d-none" style="max-height: 180px;">
+                                        <div id="preview-nota-pdf" class="text-primary font-weight-bold d-none">
+                                            <i class="fas fa-file-pdf mr-1"></i> <span id="preview-nota-filename"></span>
+                                        </div>
+                                        <div class="mt-1 text-right">
+                                            <button type="button" class="btn btn-xs btn-outline-danger" id="btn-hapus-nota">
+                                                <i class="fas fa-times mr-1"></i> Hapus Lampiran
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -184,6 +208,32 @@
 
 @include('layouts.partials.quick_modals')
 
+{{-- Modal Kamera Live (Webcam Laptop / Tablet / HP) --}}
+<div class="modal fade" id="modalKameraLive" tabindex="-1" role="dialog" aria-labelledby="modalKameraLiveLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white py-2">
+                <h6 class="modal-title font-weight-bold" id="modalKameraLiveLabel">
+                    <i class="fas fa-camera mr-1"></i> Foto Bukti Nota
+                </h6>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body text-center bg-dark p-2">
+                <video id="webcam-video" autoplay playsinline class="w-100 rounded" style="max-height: 340px; object-fit: cover;"></video>
+                <canvas id="webcam-canvas" class="d-none"></canvas>
+            </div>
+            <div class="modal-footer justify-content-between py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-success btn-sm font-weight-bold" id="btn-jepret-foto">
+                    <i class="fas fa-camera mr-1"></i> Jepret & Gunakan Foto
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const selectBahan = document.getElementById('id_bahan');
@@ -194,7 +244,30 @@
         const inputTglExpired = document.getElementById('tanggal_expired');
         const boxWarning = document.getElementById('warning-expired-mepet');
         const textWarning = document.getElementById('text-warning-expired');
+
+        // Elemen Bukti Nota & Kamera
         const inputBuktiNota = document.getElementById('bukti_nota');
+        const labelBuktiNota = document.getElementById('label-bukti-nota');
+        const btnKameraNota = document.getElementById('btn-kamera-nota');
+        const kameraHelper = document.getElementById('kamera_nota_helper');
+        const previewWrapper = document.getElementById('preview-nota-wrapper');
+        const previewImg = document.getElementById('preview-nota-img');
+        const previewPdf = document.getElementById('preview-nota-pdf');
+        const previewFilename = document.getElementById('preview-nota-filename');
+        const btnHapusNota = document.getElementById('btn-hapus-nota');
+
+        // Elemen Webcam Live Modal
+        let activeStream = null;
+        const videoEl = document.getElementById('webcam-video');
+        const canvasEl = document.getElementById('webcam-canvas');
+        const btnJepretFoto = document.getElementById('btn-jepret-foto');
+
+        function stopWebcam() {
+            if (activeStream) {
+                activeStream.getTracks().forEach(track => track.stop());
+                activeStream = null;
+            }
+        }
 
         function addDaysToDate(dateStr, days) {
             const parts = dateStr.split('-');
@@ -258,7 +331,6 @@
                     inputTglProduksi.value = tglBeli;
                 }
 
-                // Hitung ulang otomatis tanggal expired sesuai masa kadaluarsa normatif bahan
                 if (selectBahan.value) {
                     const selectedOption = selectBahan.options[selectBahan.selectedIndex];
                     const masaNormatif = parseInt(selectedOption.getAttribute('data-kadaluarsa') || '30', 10);
@@ -268,6 +340,100 @@
                 }
             }
             checkWarningExpired();
+        }
+
+        function updateNotaPreview(file) {
+            if (!file) {
+                labelBuktiNota.textContent = 'Pilih file foto/PDF atau gunakan tombol kamera...';
+                previewWrapper.classList.add('d-none');
+                previewImg.classList.add('d-none');
+                previewPdf.classList.add('d-none');
+                return;
+            }
+
+            labelBuktiNota.textContent = file.name;
+            previewWrapper.classList.remove('d-none');
+
+            if (file.type && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    previewImg.src = e.target.result;
+                    previewImg.classList.remove('d-none');
+                    previewPdf.classList.add('d-none');
+                };
+                reader.readAsDataURL(file);
+            } else {
+                previewFilename.textContent = file.name;
+                previewPdf.classList.remove('d-none');
+                previewImg.classList.add('d-none');
+            }
+        }
+
+        // Event listener Bukti Nota (Browse & Live Kamera)
+        btnKameraNota.addEventListener('click', async function () {
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    activeStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false
+                    });
+                    videoEl.srcObject = activeStream;
+                    $('#modalKameraLive').modal('show');
+                    return;
+                } catch (err) {
+                    console.warn('Kamera live tidak tersedia, beralih ke input file:', err);
+                }
+            }
+            kameraHelper.click();
+        });
+
+        btnJepretFoto.addEventListener('click', function () {
+            if (!videoEl.videoWidth) return;
+            canvasEl.width = videoEl.videoWidth;
+            canvasEl.height = videoEl.videoHeight;
+            canvasEl.getContext('2d').drawImage(videoEl, 0, 0);
+
+            canvasEl.toBlob(function (blob) {
+                const file = new File([blob], `nota_${Date.now()}.jpg`, { type: 'image/jpeg' });
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                inputBuktiNota.files = dt.files;
+                updateNotaPreview(file);
+                $('#modalKameraLive').modal('hide');
+            }, 'image/jpeg', 0.9);
+        });
+
+        $('#modalKameraLive').on('hidden.bs.modal', stopWebcam);
+
+        kameraHelper.addEventListener('change', function () {
+            if (this.files && this.files[0]) {
+                const dt = new DataTransfer();
+                dt.items.add(this.files[0]);
+                inputBuktiNota.files = dt.files;
+                updateNotaPreview(this.files[0]);
+            }
+        });
+
+        inputBuktiNota.addEventListener('change', function () {
+            updateNotaPreview(this.files && this.files[0] ? this.files[0] : null);
+        });
+
+        btnHapusNota.addEventListener('click', function () {
+            inputBuktiNota.value = '';
+            kameraHelper.value = '';
+            updateNotaPreview(null);
+        });
+
+        // Event listener Bahan & Tanggal
+        selectBahan.addEventListener('change', function () {
+            handleBahanChange(true);
+        });
+        inputTglBeli.addEventListener('change', syncTanggal);
+        inputTglExpired.addEventListener('change', checkWarningExpired);
+
+        // Inisialisasi saat halaman pertama kali dimuat
+        if (selectBahan.value) {
+            handleBahanChange(!inputTglExpired.value);
         }
     });
 </script>
