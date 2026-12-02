@@ -2,13 +2,12 @@
 
 namespace App\Models;
 
-use App\Traits\EncryptsRouteKey;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 class DetailProduksiModel extends Model
 {
-    use HasUuids, EncryptsRouteKey;
+    use HasUuids;
 
     protected $table = 'detail_produksis';
     protected $primaryKey = 'id_detail_produksi';
@@ -19,6 +18,7 @@ class DetailProduksiModel extends Model
         'id_produksi',
         'id_bahan',
         'id_stok',
+        'jumlah_gram',
         'jumlah_terpakai',
         'harga_satuan_batch',
         'subtotal_biaya',

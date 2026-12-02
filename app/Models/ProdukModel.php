@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Traits\EncryptsRouteKey;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\EncryptsRouteKey;
 
 class ProdukModel extends Model
 {
@@ -29,8 +29,14 @@ class ProdukModel extends Model
         return $this->hasMany(ResepProdukModel::class, 'id_produk', 'id_produk');
     }
 
+    public function produksiHasils()
+    {
+        return $this->hasMany(ProduksiHasilModel::class, 'id_produk', 'id_produk');
+    }
+
+    // Alias agar withCount('produksis') dan proteksi hapus produk tetap berjalan otomatis
     public function produksis()
     {
-        return $this->hasMany(ProduksiModel::class, 'id_produk', 'id_produk');
+        return $this->hasMany(ProduksiHasilModel::class, 'id_produk', 'id_produk');
     }
 }

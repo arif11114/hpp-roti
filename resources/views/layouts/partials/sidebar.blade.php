@@ -68,7 +68,7 @@
                         <li class="nav-item">
                             <a href="{{ route('produk.index') }}" class="nav-link {{ request()->routeIs('produk.*') ? 'active' : '' }}">
                                 <i class="far fa-circle nav-icon"></i>
-                                <p>Produk & Resep</p>
+                                <p>Produk</p>
                             </a>
                         </li>
                         @endif

@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Traits\EncryptsRouteKey;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\EncryptsRouteKey;
 
 class ProduksiModel extends Model
 {
@@ -17,11 +17,9 @@ class ProduksiModel extends Model
 
     protected $fillable = [
         'kode_produksi',
-        'id_produk',
         'user_id',
         'tanggal_produksi',
-        'jumlah_batch',
-        'total_unit_hasil',
+        'total_gram_adonan',
         'total_biaya_bahan',
         'total_biaya_operasional',
         'total_hpp',
@@ -29,14 +27,14 @@ class ProduksiModel extends Model
         'catatan',
     ];
 
-    public function produk()
-    {
-        return $this->belongsTo(ProdukModel::class, 'id_produk', 'id_produk');
-    }
-
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
+    }
+
+    public function hasils()
+    {
+        return $this->hasMany(ProduksiHasilModel::class, 'id_produksi', 'id_produksi');
     }
 
     public function details()

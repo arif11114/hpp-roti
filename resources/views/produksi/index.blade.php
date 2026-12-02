@@ -18,7 +18,7 @@
 <div class="card card-primary card-outline">
     <div class="card-header">
         <h3 class="card-title font-weight-bold">
-            Riwayat Produksi Roti
+            Riwayat Sesi Produksi Adonan
             <span class="badge badge-info ml-2">Hari Ini: {{ $produksiHariIni }}x Produksi</span>
         </h3>
         @if(in_array(auth()->user()->role, ['admin', 'produksi']))
@@ -51,15 +51,15 @@
             <table id="table-produksi" class="table table-bordered table-hover table-sm w-100">
                 <thead class="thead-light text-center">
                     <tr>
-                        <th style="width: 40px;">No</th>
+                        <th style="width: 35px;">No</th>
                         <th>Kode Otomatis</th>
                         <th>Tanggal</th>
-                        <th>Jenis Roti & Hasil</th>
-                        <th>Bahan Terpakai</th>
+                        <th>Total Adonan</th>
+                        <th>Jenis Roti yang Dihasilkan</th>
                         <th>Total HPP</th>
                         <th>HPP / Pcs</th>
                         <th>PIC</th>
-                        <th style="width: 130px;">Aksi</th>
+                        <th style="width: 120px;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -68,24 +68,22 @@
                         <td class="text-center align-middle">{{ $index + 1 }}</td>
                         <td class="text-center align-middle"><span class="badge badge-secondary">{{ $item->kode_produksi }}</span></td>
                         <td class="text-center align-middle">{{ \Carbon\Carbon::parse($item->tanggal_produksi)->format('d-m-Y') }}</td>
-                        <td class="align-middle">
-                            <span class="font-weight-bold d-block">{{ $item->produk->nama_produk ?? '-' }}</span>
-                            <span class="badge badge-info">{{ $item->total_unit_hasil }} pcs</span>
+                        <td class="text-right align-middle font-weight-bold">
+                            {{ number_format($item->total_gram_adonan, 0, ',', '.') }} gr
+                            <small class="d-block text-muted">({{ number_format($item->total_gram_adonan / 1000, 2, ',', '.') }} kg)</small>
                         </td>
                         <td class="align-middle">
-                            <small class="text-muted">
-                                {{ $item->details->groupBy('id_bahan')->map(function($group) {
-                                    $first = $group->first();
-                                    $total = $group->sum('jumlah_terpakai');
-                                    return ($first->bahan->nama_bahan ?? '') . ' (' . number_format($total, 2, ',', '.') . ' ' . ($first->bahan->satuan->singkatan ?? '') . ')';
-                                })->implode(', ') }}
-                            </small>
+                            @foreach($item->hasils as $hasil)
+                                <span class="badge badge-primary mb-1">
+                                    {{ $hasil->produk->nama_produk ?? '-' }}: {{ $hasil->jumlah_unit }} pcs
+                                </span>
+                            @endforeach
                         </td>
                         <td class="text-right align-middle">Rp {{ number_format($item->total_hpp, 0, ',', '.') }}</td>
-                        <td class="text-right align-middle font-weight-bold text-primary">Rp {{ number_format($item->hpp_per_unit, 0, ',', '.') }}</td>
+                        <td class="text-right align-middle font-weight-bold text-success">Rp {{ number_format($item->hpp_per_unit, 0, ',', '.') }}</td>
                         <td class="text-center align-middle">{{ $item->user->name ?? '-' }}</td>
                         <td class="text-center align-middle text-nowrap">
-                            <a href="{{ route('produksi.show', $item) }}" class="btn btn-info btn-xs">Rincian HPP</a>
+                            <a href="{{ route('produksi.show', $item) }}" class="btn btn-info btn-xs">Rincian</a>
                             @if(auth()->user()->role === 'admin')
                                 <form action="{{ route('produksi.destroy', $item) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan transaksi produksi ini dan kembalikan stok ke gudang?');">
                                     @csrf
