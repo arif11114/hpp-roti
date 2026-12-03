@@ -75,7 +75,7 @@
                     <th>Satuan Beli</th>
                     <th>Kadaluarsa Normatif</th>
                     <th>Sisa Stok</th>
-                    <th>Harga Rata-Rata / Gram</th>
+                    <th>Harga Satuan / Gram</th>
                     <th>Rata-Rata Pakai/Hari</th>
                     @if($userRole === 'admin')
                         <th style="width: 120px;" class="text-center">Aksi</th>
