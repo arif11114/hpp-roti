@@ -16,15 +16,17 @@ class ProduksiModel extends Model
     protected $keyType = 'string';
 
     protected $fillable = [
-        'kode_produksi',
-        'user_id',
-        'tanggal_produksi',
-        'total_gram_adonan',
-        'total_biaya_bahan',
-        'total_biaya_operasional',
-        'total_hpp',
-        'hpp_per_unit',
-        'catatan',
+    'id_produksi',
+    'kode_produksi',
+    'user_id',
+    'tanggal_produksi',
+    'total_gram_adonan',
+    'total_unit_hasil',
+    'total_biaya_bahan',
+    'total_biaya_operasional',
+    'total_hpp',
+    'hpp_per_unit',
+    'catatan',
     ];
 
     public function user()
