@@ -15,12 +15,7 @@ class BahanController extends Controller
             ->orderBy('nama_bahan', 'asc')
             ->get();
 
-        // Kumpulkan bahan yang sisa stoknya sudah di bawah rata-rata pemakaian harian
-        $bahanMenipis = $bahans->filter(function ($bahan) {
-            return $bahan->is_stok_menipis;
-        });
-
-        return view('bahan.index', compact('bahans', 'bahanMenipis'));
+        return view('bahan.index', compact('bahans'));
     }
 
     public function create(Request $request)
@@ -32,17 +27,29 @@ class BahanController extends Controller
 
     public function store(Request $request)
     {
+        // Rapikan spasi ganda di tengah dan huruf kapital awal kata
+        $namaBersih = ucwords(strtolower(preg_replace('/\s+/', ' ', trim($request->nama_bahan ?? ''))));
         $request->merge([
-            'nama_bahan' => ucwords(strtolower(trim($request->nama_bahan ?? ''))),
+            'nama_bahan' => $namaBersih,
         ]);
 
         $request->validate([
-            'nama_bahan'           => 'required|string|max:100|unique:bahans,nama_bahan',
+            'nama_bahan' => [
+                'required',
+                'string',
+                'max:100',
+                function ($attribute, $value, $fail) {
+                    $normalized = strtolower(preg_replace('/\s+/', '', $value));
+                    $exists = BahanModel::whereRaw("REPLACE(LOWER(nama_bahan), ' ', '') = ?", [$normalized])->exists();
+                    if ($exists) {
+                        $fail('Nama bahan "' . $value . '" sudah terdaftar (termasuk variasi huruf besar/kecil atau spasi).');
+                    }
+                },
+            ],
             'id_satuan'            => 'required|exists:satuans,id_satuan',
             'masa_kadaluarsa_hari' => 'required|integer|min:1|max:3650',
         ], [
             'nama_bahan.required'           => 'Nama bahan wajib diisi.',
-            'nama_bahan.unique'             => 'Nama bahan ini sudah terdaftar.',
             'id_satuan.required'            => 'Satuan beli wajib dipilih.',
             'id_satuan.exists'              => 'Satuan yang dipilih tidak valid.',
             'masa_kadaluarsa_hari.required' => 'Batas kadaluarsa normatif wajib diisi.',
@@ -99,17 +106,30 @@ class BahanController extends Controller
                 ->with('error', 'Bahan tidak dapat diubah karena sudah memiliki riwayat stok/transaksi.');
         }
 
+        $namaBersih = ucwords(strtolower(preg_replace('/\s+/', ' ', trim($request->nama_bahan ?? ''))));
         $request->merge([
-            'nama_bahan' => ucwords(strtolower(trim($request->nama_bahan ?? ''))),
+            'nama_bahan' => $namaBersih,
         ]);
 
         $request->validate([
-            'nama_bahan'           => 'required|string|max:100|unique:bahans,nama_bahan,' . $bahan->id_bahan . ',id_bahan',
+            'nama_bahan' => [
+                'required',
+                'string',
+                'max:100',
+                function ($attribute, $value, $fail) use ($bahan) {
+                    $normalized = strtolower(preg_replace('/\s+/', '', $value));
+                    $exists = BahanModel::where('id_bahan', '!=', $bahan->id_bahan)
+                        ->whereRaw("REPLACE(LOWER(nama_bahan), ' ', '') = ?", [$normalized])
+                        ->exists();
+                    if ($exists) {
+                        $fail('Nama bahan "' . $value . '" sudah digunakan (termasuk variasi huruf besar/kecil atau spasi).');
+                    }
+                },
+            ],
             'id_satuan'            => 'required|exists:satuans,id_satuan',
             'masa_kadaluarsa_hari' => 'required|integer|min:1|max:3650',
         ], [
             'nama_bahan.required'           => 'Nama bahan wajib diisi.',
-            'nama_bahan.unique'             => 'Nama bahan sudah digunakan.',
             'id_satuan.required'            => 'Satuan beli wajib dipilih.',
             'masa_kadaluarsa_hari.required' => 'Batas kadaluarsa normatif wajib diisi.',
             'masa_kadaluarsa_hari.min'      => 'Batas kadaluarsa minimal 1 hari.',

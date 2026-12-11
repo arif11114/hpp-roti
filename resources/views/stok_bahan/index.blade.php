@@ -56,6 +56,25 @@
             </div>
         @endif
 
+        @if(isset($bahanMenipis) && $bahanMenipis->count() > 0)
+            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                <h5><i class="icon fas fa-exclamation-triangle"></i> Peringatan Stok Menipis (Segera Belanja)!</h5>
+                <p class="mb-1">Bahan berikut memiliki <strong>sisa stok di bawah rata-rata pemakaian harian</strong>:</p>
+                <ul class="mb-0 pl-3">
+                    @foreach($bahanMenipis as $item)
+                        @php $unit = $item->satuan->singkatan ?? ''; @endphp
+                        <li>
+                            <strong>{{ $item->nama_bahan }}</strong> — Sisa Stok: <strong>{{ number_format($item->total_stok_tersedia, 2, ',', '.') }} {{ $unit }}</strong>
+                            (Rata-rata pemakaian harian: {{ number_format($item->rata_rata_pemakaian_harian, 2, ',', '.') }} {{ $unit }}/hari)
+                        </li>
+                    @endforeach
+                </ul>
+                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+        @endif
+
         <div class="table-responsive">
             <table id="tabelStokBahan" class="table table-bordered table-hover table-sm w-100">
                 <thead class="thead-light text-center">
@@ -64,8 +83,8 @@
                         <th>Bahan & Supplier</th>
                         <th>Tgl Beli / Prod.</th>
                         <th>Tgl Expired</th>
-                        <th>Jumlah / Sisa</th>
-                        <th>Harga Beli</th>
+                        <th>Jumlah / Sisa / Terpakai</th>
+                        <th>Harga Beli & /Gram</th>
                         <th>Status Expired</th>
                         <th>Nota</th>
                         @if($userRole === 'admin')
@@ -75,6 +94,13 @@
                 </thead>
                 <tbody>
                     @foreach($stokBahans as $index => $stok)
+                        @php
+                            $satuan = $stok->bahan->satuan->singkatan ?? '';
+                            $jumlahAwal = (float) ($stok->jumlah ?? 0);
+                            $sisaBatch = (float) ($stok->sisa_stok ?? $jumlahAwal);
+                            $terpakaiBatch = max(0, $jumlahAwal - $sisaBatch);
+                            $hargaRataGram = (float) ($stok->bahan->harga_rata_rata ?? 0);
+                        @endphp
                         <tr>
                             <td class="text-center align-middle">{{ $index + 1 }}</td>
                             <td class="align-middle">
@@ -89,14 +115,21 @@
                                 {{ $stok->tanggal_expired ? \Carbon\Carbon::parse($stok->tanggal_expired)->format('d-m-Y') : 'Tanpa Expired' }}
                             </td>
                             <td class="text-right align-middle">
-                                @php $satuan = $stok->bahan->satuan->singkatan ?? ''; @endphp
                                 <span class="font-weight-bold d-block">
-                                    Sisa: {{ number_format($stok->sisa_stok ?? $stok->jumlah, 2, ',', '.') }}
+                                    Sisa: {{ number_format($sisaBatch, 2, ',', '.') }}
                                     <span class="badge badge-info">{{ $satuan }}</span>
                                 </span>
-                                <small class="text-muted">Awal: {{ number_format($stok->jumlah, 2, ',', '.') }} {{ $satuan }}</small>
+                                <small class="text-muted d-block">Awal: {{ number_format($jumlahAwal, 2, ',', '.') }} {{ $satuan }}</small>
+                                <small class="text-secondary d-block">Terpakai: {{ number_format($terpakaiBatch, 2, ',', '.') }} {{ $satuan }}</small>
                             </td>
-                            <td class="text-right align-middle">Rp {{ number_format($stok->harga_beli, 0, ',', '.') }}</td>
+                            <td class="text-right align-middle">
+                                <span class="font-weight-bold d-block">Rp {{ number_format($stok->harga_beli, 0, ',', '.') }}</span>
+                                @if($hargaRataGram > 0)
+                                    <small class="text-success font-weight-bold">Rp {{ number_format($hargaRataGram, 2, ',', '.') }}/gr</small>
+                                @else
+                                    <small class="text-muted">Belum ada harga/gr</small>
+                                @endif
+                            </td>
                             <td class="text-center align-middle">
                                 @if(!$stok->tanggal_expired)
                                     <span class="badge badge-secondary">Non-Expired</span>

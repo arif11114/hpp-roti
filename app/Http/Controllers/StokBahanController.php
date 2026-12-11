@@ -18,7 +18,13 @@ class StokBahanController extends Controller
             ->latest('tanggal_transaksi')
             ->get();
 
-        return view('stok_bahan.index', compact('stokBahans'));
+        $bahanMenipis = BahanModel::with('satuan')
+            ->get()
+            ->filter(function ($bahan) {
+                return $bahan->is_stok_menipis;
+            });
+
+        return view('stok_bahan.index', compact('stokBahans', 'bahanMenipis'));
     }
 
     public function create()
@@ -79,7 +85,6 @@ class StokBahanController extends Controller
         $redirect = redirect()->route('stok-bahan.index')
             ->with('success', $pesanSukses);
 
-        // Cek peringatan jika tanggal expired lebih cepat dari masa kadaluarsa normatif bahan
         if ($request->filled('tanggal_expired') && $bahan && $bahan->masa_kadaluarsa_hari) {
             $tglBeli = Carbon::parse($request->tanggal_transaksi)->startOfDay();
             $tglExp = Carbon::parse($request->tanggal_expired)->startOfDay();
@@ -134,7 +139,6 @@ class StokBahanController extends Controller
         $idBahanLama = $stokBahan->id_bahan;
         $data = $request->except('bukti_nota');
 
-        // Sesuaikan sisa_stok secara proporsional jika jumlah pembelian diubah
         $selisihJumlah = (float) $request->jumlah - (float) $stokBahan->jumlah;
         $data['sisa_stok'] = max(0, (float) $stokBahan->sisa_stok + $selisihJumlah);
 
@@ -147,7 +151,6 @@ class StokBahanController extends Controller
 
         $stokBahan->update($data);
 
-        // Hitung ulang harga rata-rata bahan lama (jika bahan diganti) dan bahan saat ini
         if ($idBahanLama !== $request->id_bahan) {
             $bahanLama = BahanModel::with('satuan')->find($idBahanLama);
             if ($bahanLama) {
